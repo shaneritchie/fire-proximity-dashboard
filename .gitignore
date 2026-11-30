@@ -1,0 +1,12 @@
+# Owner/parcel data is internal and must never be committed.
+*.gdb/
+*.gdb.zip
+*.geojson
+*.json
+*.zip
+*.shp
+*.shx
+*.dbf
+*.prj
+*.xlsx
+*.csv

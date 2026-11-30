@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire Proximity Dashboard</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: an operations report, plain and exact, for a fire office's year-end summary.
+IDEA: an incident board: settings strip, the finding in figures, map and charts, then the exportable tables.
+PICTURE: the map of fires coloured by distance to the chosen owner's land.
+COLOUR and TYPE: forest green header, ember orange for "on or near owner land", Public Sans.
+LAYOUT: header with settings; KPI row; map beside distance bands and monthly chart; tabbed table.
+*/
+:root{color-scheme:light dark;
+ --bg:light-dark(#f5f4ef,#0f1411);--panel:light-dark(#fff,#18201b);--ink:light-dark(#18211b,#e7ebe5);--muted:light-dark(#5a675d,#9aa69d);
+ --line:light-dark(#dcdfd5,#2a352d);--forest:#1f3b2d;--ember:#e4572e;--amber:#f2a541;--sage:#8fb996;--far:light-dark(#9aa69d,#55625a);--soft:light-dark(#fde7dd,#3b2017)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--forest);color:#eef3ec;padding:22px max(4vw,16px) 18px}
+h1{margin:0;font-size:clamp(26px,3.4vw,38px);line-height:1.08;font-weight:800;text-wrap:balance}
+.sub{margin:4px 0 0;color:#c4d1c6;font-size:15px;max-width:80ch}
+.row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin-top:16px}
+.row label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#c4d1c6}
+header input,header select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border-radius:6px;border:1px solid #46604e;background:#15291e;color:#fff}
+header input[type=number]{width:96px}header input[type=date]{width:160px}
+.chk{flex-direction:row!important;align-items:center;gap:8px!important;min-height:44px;font-size:15px!important;color:#eef3ec!important}
+.chk input{width:20px;height:20px;min-height:0;accent-color:var(--ember)}
+button,.filebtn{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:6px;border:0;cursor:pointer;display:inline-flex;align-items:center}
+.primary{background:var(--ember);color:#fff}
+.ghost{background:transparent;color:#eef3ec;border:1px solid #6d8b75}
+.light{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.filebtn input{display:none}
+.ownerbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #35523f;font-size:14px;color:#c4d1c6}
+.ownerbar b{color:#fff}
+.band{padding:18px max(4vw,16px)}
+.status{font-size:14px;color:var(--muted);min-height:22px}.status.err{color:var(--ember);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--muted)}.kpi.hot b{color:var(--ember)}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+#map{height:min(64vh,580px);min-height:360px;border-radius:8px;border:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:17px}
+.bars .r{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bars .t{height:18px;background:var(--line);border-radius:3px;overflow:hidden}.bars .t i{display:block;height:100%}
+.bars .v{text-align:right;font-variant-numeric:tabular-nums}
+.months{display:flex;align-items:end;gap:4px;height:140px;border-bottom:1px solid var(--line)}
+.months div{flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;height:100%;font-size:11px;color:var(--muted)}
+.months i{display:block;width:100%;background:var(--ember);border-radius:3px 3px 0 0;min-height:1px}
+.mlab{display:flex;gap:4px;font-size:11px;color:var(--muted)}.mlab span{flex:1;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.owners{font-size:14px;margin:0;padding:0;list-style:none}.owners li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.tab{background:var(--panel);color:var(--ink);border:1px solid var(--line)}.tab[aria-selected=true]{background:var(--forest);color:#fff;border-color:var(--forest)}
+.tabs .sp{flex:1}
+.tabs input{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:200px}
+.scroll{overflow-x:auto;max-height:70vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);cursor:pointer;font-size:13px;color:var(--muted);user-select:none}
+th[aria-sort=ascending]::after{content:" ▲"}th[aria-sort=descending]::after{content:" ▼"}
+td.n{text-align:right;font-variant-numeric:tabular-nums}tr.on td{background:var(--soft)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.empty{padding:26px;text-align:center;color:var(--muted)}
+details{font-size:14px;color:var(--muted);max-width:95ch}details summary{cursor:pointer;color:var(--ink);font-weight:600}
+code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Fire proximity to private timberland</h1>
+  <p class="sub">Live NIFC wildfire records for any year, measured against the timber-owner layer you load. Build the year-end workbook at any point in the year.</p>
+  <form class="row" id="form">
+    <label>Year<input type="number" id="year" min="2014" max="2100"></label>
+    <label>Through<input type="date" id="through"></label>
+    <label>Agency<select id="agency"><option>USFS</option><option>BLM</option><option>NPS</option><option>BIA</option><option>FWS</option><option>State</option></select></label>
+    <label>State<select id="state"><option value="US-CA">California</option><option value="US-OR">Oregon</option><option value="US-NV">Nevada</option><option value="US-WA">Washington</option></select></label>
+    <label class="chk"><input type="checkbox" id="rx"> Include RX</label>
+    <button class="primary" type="submit" id="run">Load fires</button>
+    <label class="filebtn ghost">Open saved summary (.xlsx)<input type="file" id="xlsxIn" accept=".xlsx,.xls"></label>
+  </form>
+  <div class="ownerbar">
+    <span id="ownerStatus">No owner layer loaded. Distances need one.</span>
+    <label class="filebtn ghost">Load owner layer<input type="file" id="ownerIn" accept=".geojson,.json,.zip"></label>
+    <label style="display:flex;align-items:center;gap:8px">Target owner <select id="target" disabled style="min-width:220px"></select></label>
+    <button type="button" class="ghost" id="forget" hidden>Forget owner layer</button>
+  </div>
+</header>
+
+<section class="band"><div class="status" id="status">Press Load fires to pull this year's records, or open a saved summary.</div></section>
+
+<section class="band" style="padding-top:0">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <div>
+      <div id="map"></div>
+      <div class="legend"><span><i style="background:#e4572e"></i>On owner land</span><span><i style="background:#f2a541"></i>Within 1 mi</span><span><i style="background:#8fb996"></i>1 to 5 mi</span><span><i style="background:#8b968e"></i>Over 5 mi or not measured</span></div>
+    </div>
+    <div>
+      <div class="card"><h2 id="bandsTitle">Distance to owner land</h2><div class="bars" id="bands"></div></div>
+      <div class="card"><h2>Fires within 1 mile, by month</h2><div class="months" id="months"></div><div class="mlab" id="mlab"></div></div>
+      <div class="card"><h2>Nearest owner, fires within 1 mile</h2><ul class="owners" id="owners"><li>Load an owner layer to see this.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="tabs">
+    <input type="search" id="q" placeholder="Search name, county, owner" aria-label="Search table">
+    <span class="sp"></span>
+    <button class="light" id="xlsxOut" disabled>Export year-end workbook (.xlsx)</button>
+    <button class="light" id="csvOut" disabled>Export this tab (.csv)</button>
+  </div>
+  <div class="scroll"><table id="tbl"><thead></thead><tbody><tr><td class="empty">No data yet.</td></tr></tbody></table></div>
+  <details style="margin-top:18px">
+    <summary>Method, data and privacy</summary>
+    <p>Fires: NIFC WFIGS <a href="https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_YearToDate/FeatureServer/0">Incident Locations Year to Date</a> for the current year and <a href="https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations/FeatureServer/0">Incident Locations</a> for past years. Filter: state, fire type (WF, plus RX if checked), discovery date from Jan 1 through the chosen date, and the agency as POO landowner or protecting agency.</p>
+    <p>NEAR_DIST is the planar distance in miles from the point of origin to the nearest polygon of the target owner, in California Albers (EPSG:3310); 0 means the fire started on that owner's land. NEAREST_OWNER is the closest owner of any kind in the loaded layer. Dates are UTC, as NIFC stores them.</p>
+    <p>The owner layer is read in your browser only. It is never uploaded, and it is kept in this browser until you press Forget owner layer. Accepts GeoJSON (WGS84) or a zipped shapefile with an owner-name field.</p>
+  </details>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/shpjs@6.2.0/dist/shp.min.js"></script>
+<script>
+{
+const NIFC = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/";
+const YTD = NIFC + "WFIGS_Incident_Locations_YearToDate/FeatureServer/0/query", HIST = NIFC + "WFIGS_Incident_Locations/FeatureServer/0/query";
+const FIELDS = "IncidentName,FireDiscoveryDateTime,IncidentSize,POOLandownerCategory,POOProtectingAgency,IncidentTypeCategory,UniqueFireIdentifier,IrwinID,POOCounty,POOProtectingUnit";
+const MI = 1609.344, CELL = 10000;
+proj4.defs("EPSG:3310", "+proj=aea +lat_0=0 +lon_0=-120 +lat_1=34 +lat_2=40.5 +x_0=0 +y_0=-4000000 +datum=NAD83 +units=m +no_defs");
+const toAlb = proj4("EPSG:4326", "EPSG:3310");
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtD = ms => ms == null ? "" : new Date(ms).toISOString().slice(0, 16).replace("T", " ");
+const r6 = x => x == null ? null : Math.round(x * 1e6) / 1e6;
+
+let fires = [], owners = null, ownerName = "", label = "SPI", tab = "all", sortKey = "NEAR_DIST", sortDir = 1, source = "", meta = {};
+
+// ---------- owner layer & spatial index ----------
+function buildOwners(fc, fileName) {
+  const field = guessField(fc);
+  const polys = [], names = new Set();
+  for (const f of fc.features) {
+    const g = f.geometry; if (!g) continue;
+    const name = String(f.properties?.[field] ?? "Unknown").trim();
+    const parts = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    for (const p of parts) {
+      const rings = p.map(r => r.map(([x, y]) => toAlb.forward([x, y])));
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [x, y] of rings[0]) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+      polys.push({name, rings, bb: [x0, y0, x1, y1], geo: p});
+      names.add(name);
+    }
+  }
+  if (!polys.length) throw new Error("No polygons found in that file.");
+  return {fileName, field, polys, names: [...names].sort(), all: gridOf(polys), target: null};
+}
+function guessField(fc) {
+  const keys = Object.keys(fc.features[0]?.properties || {});
+  return keys.find(k => /^owner$/i.test(k)) || keys.find(k => /owner/i.test(k)) || keys.find(k => /name/i.test(k)) || keys[0];
+}
+function gridOf(polys) {
+  const cells = new Map(); let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
+  polys.forEach((p, pi) => {
+    for (const r of p.rings) for (let i = 0; i < r.length - 1; i++) {
+      const [ax, ay] = r[i], [bx, by] = r[i + 1];
+      const cx0 = Math.floor(Math.min(ax, bx) / CELL), cx1 = Math.floor(Math.max(ax, bx) / CELL);
+      const cy0 = Math.floor(Math.min(ay, by) / CELL), cy1 = Math.floor(Math.max(ay, by) / CELL);
+      for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) {
+        const k = cx + "," + cy; let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(ax, ay, bx, by, pi);
+        if (cx < gx0) gx0 = cx; if (cy < gy0) gy0 = cy; if (cx > gx1) gx1 = cx; if (cy > gy1) gy1 = cy;
+      }
+    }
+  });
+  return {cells, polys, ext: [gx0, gy0, gx1, gy1]};
+}
+function segD2(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const x = ax + t * dx - px, y = ay + t * dy - py; return x * x + y * y;
+}
+function inPoly(x, y, p) {
+  const b = p.bb; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return false;
+  let ins = false;
+  for (const r of p.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+function nearest(grid, x, y) { // -> {d (m), pi}
+  for (let i = 0; i < grid.polys.length; i++) if (inPoly(x, y, grid.polys[i])) return {d: 0, pi: i};
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), [gx0, gy0, gx1, gy1] = grid.ext;
+  const maxR = Math.max(Math.abs(cx - gx0), Math.abs(cx - gx1), Math.abs(cy - gy0), Math.abs(cy - gy1)) + 1;
+  let best = Infinity, bp = -1;
+  for (let r = 0; r <= maxR; r++) {
+    for (let i = cx - r; i <= cx + r; i++) for (let j = cy - r; j <= cy + r; j++) {
+      if (Math.max(Math.abs(i - cx), Math.abs(j - cy)) !== r) continue;
+      const a = grid.cells.get(i + "," + j); if (!a) continue;
+      for (let k = 0; k < a.length; k += 5) { const d = segD2(x, y, a[k], a[k + 1], a[k + 2], a[k + 3]); if (d < best) { best = d; bp = a[k + 4]; } }
+    }
+    if (bp >= 0 && Math.sqrt(best) <= r * CELL) break;
+  }
+  return {d: bp >= 0 ? Math.sqrt(best) : null, pi: bp};
+}
+function setTarget(name) {
+  ownerName = name;
+  const polys = owners.polys.filter(p => p.name === name);
+  owners.target = gridOf(polys);
+  label = /sierra pacific/i.test(name) ? "SPI" : name.replace(/[^A-Za-z0-9]+/g, "").slice(0, 20) || "Owner";
+  try { localStorage.setItem("fpd_target", name); } catch {}
+}
+function measure() {
+  if (!owners || !owners.target) return;
+  for (const f of fires) {
+    if (f._lon == null) continue;
+    const [x, y] = toAlb.forward([f._lon, f._lat]);
+    const t = nearest(owners.target, x, y), a = nearest(owners.all, x, y);
+    f.NEAR_DIST = t.d == null ? null : r6(t.d / MI);
+    f.NEAREST_OWNER = a.pi >= 0 ? owners.polys[a.pi].name : "";
+    f.NEAREST_OWNER_DIST = a.d == null ? null : r6(a.d / MI);
+  }
+}
+
+// owner layer persistence (this browser only)
+const DB = () => new Promise((ok, no) => { const r = indexedDB.open("fpd", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function saveLayer(fc, name) { try { const db = await DB(); db.transaction("kv", "readwrite").objectStore("kv").put({fc, name}, "owners"); } catch {} }
+async function loadSaved() { try { const db = await DB(); return await new Promise(ok => { const q = db.transaction("kv").objectStore("kv").get("owners"); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch { return null; } }
+async function forgetLayer() { try { const db = await DB(); db.transaction("kv", "readwrite").objectStore("kv").delete("owners"); } catch {} }
+
+async function useLayer(fc, name, persist) {
+  owners = buildOwners(fc, name);
+  const sel = $("target"); sel.disabled = false;
+  sel.innerHTML = owners.names.map(n => `<option>${esc(n)}</option>`).join("");
+  let pick = null; try { pick = localStorage.getItem("fpd_target"); } catch {}
+  if (!owners.names.includes(pick)) pick = owners.names.find(n => /sierra pacific/i.test(n)) || owners.names[0];
+  sel.value = pick; setTarget(pick);
+  $("ownerStatus").innerHTML = `Owner layer: <b>${esc(name)}</b>, ${owners.names.length} owners (field ${esc(owners.field)}). Kept in this browser only.`;
+  $("forget").hidden = false;
+  drawOwners();
+  if (persist) await saveLayer(fc, name);
+  if (fires.length && source === "live") { measure(); renderAll(); }
+}
+
+$("ownerIn").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return; e.target.value = "";
+  try {
+    setStatus("Reading owner layer…");
+    let fc;
+    if (/\.zip$/i.test(file.name)) { fc = await shp(await file.arrayBuffer()); if (Array.isArray(fc)) fc = {type: "FeatureCollection", features: fc.flatMap(x => x.features)}; }
+    else fc = JSON.parse(await file.text());
+    if (fc.type !== "FeatureCollection") throw new Error("Expected a GeoJSON FeatureCollection.");
+    await useLayer(fc, file.name, true);
+    setStatus(`Loaded ${file.name}. Target owner: ${ownerName}.`);
+  } catch (err) { setStatus("Could not read that file: " + err.message + " Use GeoJSON in WGS84 or a zipped shapefile.", true); }
+});
+$("target").addEventListener("change", e => { setTarget(e.target.value); drawOwners(); if (source === "live") { measure(); renderAll(); } else setStatus("Target changed. Press Load fires to recompute distances for this owner."); });
+$("forget").addEventListener("click", async () => { await forgetLayer(); owners = null; $("target").innerHTML = ""; $("target").disabled = true; $("forget").hidden = true; $("ownerStatus").textContent = "Owner layer removed from this browser."; lyrOwners.clearLayers(); lyrTarget.clearLayers(); if (source === "live") { fires.forEach(f => { f.NEAR_DIST = f.NEAREST_OWNER_DIST = null; f.NEAREST_OWNER = ""; }); renderAll(); } });
+
+// ---------- fires ----------
+async function query(url, params) {
+  const out = []; let off = 0;
+  for (;;) {
+    const res = await fetch(url, {method: "POST", body: new URLSearchParams({f: "geojson", outSR: "4326", resultOffset: off, resultRecordCount: 2000, ...params})});
+    if (!res.ok) throw new Error("NIFC returned HTTP " + res.status);
+    const j = await res.json(); if (j.error) throw new Error(j.error.message || "NIFC error");
+    const b = j.features || []; out.push(...b);
+    if (!(j.exceededTransferLimit || j.properties?.exceededTransferLimit) || !b.length) return out;
+    off += b.length;
+  }
+}
+async function loadFires(ev) {
+  ev.preventDefault();
+  const year = +$("year").value, thr = $("through").value, ag = $("agency").value, st = $("state").value;
+  const nowY = new Date().getUTCFullYear();
+  const end = new Date(thr + "T00:00:00Z"); end.setUTCDate(end.getUTCDate() + 1);
+  const types = $("rx").checked ? "'WF','RX'" : "'WF'";
+  const where = `POOState='${st}' AND IncidentTypeCategory IN (${types}) AND (POOLandownerCategory='${ag}' OR POOProtectingAgency='${ag}') AND FireDiscoveryDateTime >= TIMESTAMP '${year}-01-01 00:00:00' AND FireDiscoveryDateTime < TIMESTAMP '${end.toISOString().slice(0, 10)} 00:00:00'`;
+  $("run").disabled = true; setStatus(`Loading ${year} fires from NIFC…`);
+  try {
+    const url = year === nowY ? YTD : HIST;
+    const feats = await query(url, {where, outFields: FIELDS, returnGeometry: "true"});
+    const seen = new Set();
+    fires = [];
+    for (const f of feats) {
+      const p = f.properties, k = p.IrwinID || p.IncidentName + p.FireDiscoveryDateTime;
+      if (seen.has(k) || !f.geometry) continue; seen.add(k);
+      fires.push({...p, _lon: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1], NEAR_DIST: null, NEAREST_OWNER: "", NEAREST_OWNER_DIST: null});
+    }
+    source = "live";
+    meta = {year, through: thr, agency: ag, state: st, types: $("rx").checked ? "WF, RX" : "WF", url, run: new Date()};
+    if (owners) { setStatus(`Measuring ${fires.length} fires against ${ownerName}…`); await new Promise(r => setTimeout(r, 30)); measure(); }
+    renderAll();
+    setStatus(`${fires.length} fires, ${year}-01-01 through ${thr}, where ${ag} is landowner or protecting agency.` + (owners ? "" : " Load an owner layer to measure distances."));
+  } catch (err) { setStatus("Could not load fires: " + err.message, true); }
+  finally { $("run").disabled = false; }
+}
+$("form").addEventListener("submit", loadFires);
+
+// ---------- open a saved summary ----------
+$("xlsxIn").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return; e.target.value = "";
+  try {
+    const wb = XLSX.read(await file.arrayBuffer());
+    const sn = wb.SheetNames.find(n => /all data/i.test(n)) || wb.SheetNames.find(n => XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1})[0]?.includes("NEAR_DIST"));
+    if (!sn) throw new Error("No sheet with a NEAR_DIST column.");
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], {defval: null});
+    fires = rows.map(r => {
+      const v = r.FireDiscoveryDateTime, d = typeof v === "number" ? Math.round((v - 25569) * 86400000) : v ? Date.parse(String(v).replace(" ", "T") + "Z") || null : null;
+      return {...r, FireDiscoveryDateTime: d, _lat: num(r.POO_Latitude), _lon: num(r.POO_Longitude), NEAR_DIST: num(r.NEAR_DIST), NEAREST_OWNER_DIST: num(r.NEAREST_OWNER_DIST), NEAREST_OWNER: r.NEAREST_OWNER || ""};
+    });
+    if (!fires.some(f => f.POOLandownerCategory)) { // single-sheet file: tag rows from sheet names when possible
+      fires.forEach(f => { f.POOLandownerCategory = f.POOLandownerCategory || ""; f.POOProtectingAgency = f.POOProtectingAgency || ""; });
+    }
+    const m = file.name.match(/^([A-Za-z0-9]+)_([A-Za-z]+)_/);
+    if (m) { label = m[1]; $("agency").value = [...$("agency").options].some(o => o.value === m[2]) ? m[2] : $("agency").value; }
+    source = "file"; meta = {file: file.name, agency: $("agency").value, run: new Date()};
+    renderAll();
+    setStatus(`Showing ${fires.length} fires from ${file.name} (saved summary, not live). Press Load fires for current data.`);
+  } catch (err) { setStatus("Could not open that workbook: " + err.message, true); }
+});
+const num = v => v === null || v === "" || v === undefined || isNaN(+v) ? null : +v;
+
+// ---------- rendering ----------
+const map = L.map("map", {preferCanvas: true}).setView([38.5, -120.5], 6);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16, attribution: "Esri, USGS, NOAA"}).addTo(map);
+const lyrOwners = L.layerGroup().addTo(map), lyrTarget = L.layerGroup().addTo(map), lyrFires = L.layerGroup().addTo(map);
+function drawOwners() {
+  lyrOwners.clearLayers(); lyrTarget.clearLayers(); if (!owners) return;
+  const others = {type: "FeatureCollection", features: owners.polys.filter(p => p.name !== ownerName).map(p => ({type: "Feature", properties: {n: p.name}, geometry: {type: "Polygon", coordinates: p.geo}}))};
+  const tgt = {type: "FeatureCollection", features: owners.polys.filter(p => p.name === ownerName).map(p => ({type: "Feature", properties: {n: p.name}, geometry: {type: "Polygon", coordinates: p.geo}}))};
+  lyrOwners.addLayer(L.geoJSON(others, {style: {color: "#6b7a70", weight: .6, fillColor: "#9aa69d", fillOpacity: .25}, onEachFeature: (f, l) => l.bindTooltip(esc(f.properties.n))}));
+  lyrTarget.addLayer(L.geoJSON(tgt, {style: {color: "#b23a1b", weight: .8, fillColor: "#e4572e", fillOpacity: .35}, onEachFeature: (f, l) => l.bindTooltip(esc(f.properties.n))}));
+}
+const colorOf = d => d == null ? "#8b968e" : d === 0 ? "#e4572e" : d <= 1 ? "#f2a541" : d <= 5 ? "#8fb996" : "#8b968e";
+function drawFires() {
+  lyrFires.clearLayers(); const pts = [];
+  for (const f of [...fires].sort((a, b) => (b.NEAR_DIST ?? 1e9) - (a.NEAR_DIST ?? 1e9))) {
+    if (f._lat == null) continue;
+    const m = L.circleMarker([f._lat, f._lon], {radius: 5, color: "#fff", weight: 1, fillColor: colorOf(f.NEAR_DIST), fillOpacity: .95});
+    m.bindPopup(`<b>${esc(f.IncidentName)}</b><br>${esc(fmtD(f.FireDiscoveryDateTime))} UTC · ${esc(f.IncidentSize ?? "")} ac<br>Landowner: ${esc(f.POOLandownerCategory)} · Protecting: ${esc(f.POOProtectingAgency)}<br>Distance to ${esc(ownerName || label)}: <b>${f.NEAR_DIST == null ? "n/a" : esc(f.NEAR_DIST.toFixed(3)) + " mi"}</b>` + (f.NEAREST_OWNER ? `<br>Nearest owner: ${esc(f.NEAREST_OWNER)} (${esc((f.NEAREST_OWNER_DIST ?? 0).toFixed(2))} mi)` : ""));
+    lyrFires.addLayer(m); pts.push([f._lat, f._lon]);
+  }
+  if (pts.length) map.fitBounds(pts, {padding: [20, 20], maxZoom: 10});
+}
+function sets() {
+  const ag = meta.agency || $("agency").value;
+  return {lo: fires.filter(f => f.POOLandownerCategory === ag), pa: fires.filter(f => f.POOProtectingAgency === ag), all: fires, ag};
+}
+function renderAll() {
+  const ag = meta.agency || $("agency").value, who = ownerName || label;
+  $("title").textContent = `Fires near ${who} land`;
+  const d = fires.map(f => f.NEAR_DIST).filter(x => x != null).sort((a, b) => a - b);
+  const on = d.filter(x => x === 0).length, w1 = d.filter(x => x <= 1).length, w5 = d.filter(x => x <= 5).length;
+  const med = d.length ? d[Math.floor((d.length - 1) / 2)] : null;
+  $("kpis").innerHTML = [["Fires", fires.length, ""], [`Started on ${who} land`, d.length ? on : "–", "hot"], ["Within 1 mile", d.length ? w1 : "–", "hot"], ["Within 5 miles", d.length ? w5 : "–", ""], ["Median distance (mi)", med == null ? "–" : med.toFixed(1), ""]]
+    .map(([l, v, c]) => `<div class="kpi ${c}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  $("bandsTitle").textContent = `Distance to ${who} land (all fires)`;
+  const bands = [["On the land", x => x === 0, "#e4572e"], ["≤ 0.25 mi", x => x > 0 && x <= .25, "#f2a541"], ["0.25–1 mi", x => x > .25 && x <= 1, "#f2a541"], ["1–5 mi", x => x > 1 && x <= 5, "#8fb996"], ["5–25 mi", x => x > 5 && x <= 25, "#8b968e"], ["Over 25 mi", x => x > 25, "#8b968e"]];
+  const counts = bands.map(([, fn]) => d.filter(fn).length), mx = Math.max(1, ...counts);
+  $("bands").innerHTML = d.length ? bands.map(([l, , c], i) => `<div class="r"><span>${esc(l)}</span><span class="t"><i style="width:${100 * counts[i] / mx}%;background:${c}"></i></span><span class="v">${counts[i]}</span></div>`).join("") : `<p class="status">Load an owner layer to measure distances.</p>`;
+  const mon = Array(12).fill(0);
+  for (const f of fires) if (f.NEAR_DIST != null && f.NEAR_DIST <= 1 && f.FireDiscoveryDateTime) mon[new Date(f.FireDiscoveryDateTime).getUTCMonth()]++;
+  const mm = Math.max(1, ...mon), ML = "JFMAMJJASOND";
+  $("months").innerHTML = mon.map(v => `<div><span>${v || ""}</span><i style="height:${100 * v / mm}%"></i></div>`).join("");
+  $("mlab").innerHTML = [...ML].map(c => `<span>${c}</span>`).join("");
+  const oc = {}; for (const f of fires) if (f.NEAREST_OWNER && f.NEAREST_OWNER_DIST != null && f.NEAREST_OWNER_DIST <= 1) oc[f.NEAREST_OWNER] = (oc[f.NEAREST_OWNER] || 0) + 1;
+  const top = Object.entries(oc).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  $("owners").innerHTML = top.length ? top.map(([n, c]) => `<li><span>${esc(n)}</span><b>${c}</b></li>`).join("") : `<li>${owners || fires.some(f => f.NEAREST_OWNER) ? "No fires within 1 mile of any owner." : "Load an owner layer to see this."}</li>`;
+  const s = sets();
+  $("tabs").innerHTML = [["lo", `LandownerCategory=${ag}`, s.lo.length], ["pa", `ProtectingAgency=${ag}`, s.pa.length], ["all", "All Data", s.all.length]]
+    .map(([k, l, n]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${tab === k}">${esc(l)} (${n})</button>`).join("");
+  drawFires(); renderTable();
+  ["xlsxOut", "csvOut"].forEach(id => $(id).disabled = !fires.length);
+}
+const COLS_BASE = ["IncidentName", "FireDiscoveryDateTime", "IncidentSize", "NEAR_DIST", "POO_Latitude", "POO_Longitude"];
+const COLS_ALL = ["IncidentName", "FireDiscoveryDateTime", "IncidentSize", "POOLandownerCategory", "POOProtectingAgency", "NEAR_DIST", "POO_Latitude", "POO_Longitude"];
+const EXTRA = ["NEAREST_OWNER", "NEAREST_OWNER_DIST", "UniqueFireIdentifier", "POOCounty", "POOProtectingUnit", "IrwinID"];
+const NUMC = new Set(["IncidentSize", "NEAR_DIST", "POO_Latitude", "POO_Longitude", "NEAREST_OWNER_DIST"]);
+const val = (f, c) => c === "POO_Latitude" ? (f._lat == null ? null : r6(f._lat)) : c === "POO_Longitude" ? (f._lon == null ? null : r6(f._lon)) : f[c];
+function rowsFor(t) {
+  const s = sets(), r = t === "lo" ? s.lo : t === "pa" ? s.pa : s.all;
+  return [...r].sort((a, b) => {
+    let x = val(a, sortKey), y = val(b, sortKey);
+    if (NUMC.has(sortKey) || sortKey === "FireDiscoveryDateTime") { x = x ?? Infinity; y = y ?? Infinity; return (x - y) * sortDir; }
+    return String(x ?? "").localeCompare(String(y ?? "")) * sortDir;
+  });
+}
+function colsFor(t) { return (t === "all" ? COLS_ALL : COLS_BASE).concat(EXTRA); }
+function renderTable() {
+  const cols = colsFor(tab), q = $("q").value.trim().toLowerCase();
+  let r = rowsFor(tab);
+  if (q) r = r.filter(f => [f.IncidentName, f.POOCounty, f.NEAREST_OWNER, f.UniqueFireIdentifier].some(v => String(v ?? "").toLowerCase().includes(q)));
+  $("tbl").tHead.innerHTML = "<tr>" + cols.map(c => `<th data-k="${c}"${c === sortKey ? ` aria-sort="${sortDir > 0 ? "ascending" : "descending"}"` : ""}>${esc(c)}</th>`).join("") + "</tr>";
+  const show = r.slice(0, 1500);
+  $("tbl").tBodies[0].innerHTML = show.length ? show.map(f => `<tr class="${f.NEAR_DIST === 0 ? "on" : ""}">` + cols.map(c => {
+    let v = val(f, c);
+    if (c === "FireDiscoveryDateTime") v = fmtD(v);
+    else if (c.endsWith("DIST") && v != null) v = v.toFixed(3);
+    const dot = c === "NEAR_DIST" ? `<span class="dot" style="background:${colorOf(f.NEAR_DIST)}"></span>` : "";
+    return `<td class="${NUMC.has(c) ? "n" : ""}">${dot}${esc(v)}</td>`;
+  }).join("") + "</tr>").join("") + (r.length > show.length ? `<tr><td class="empty" colspan="${cols.length}">Showing first 1,500 of ${r.length}. Export for all rows.</td></tr>` : "")
+    : `<tr><td class="empty" colspan="${cols.length}">No rows.</td></tr>`;
+}
+$("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (!b) return; tab = b.dataset.t; renderAll(); });
+$("tbl").addEventListener("click", e => { const th = e.target.closest("th"); if (!th) return; const k = th.dataset.k; if (k === sortKey) sortDir *= -1; else { sortKey = k; sortDir = 1; } renderTable(); });
+$("q").addEventListener("input", renderTable);
+
+// ---------- export ----------
+const excelDate = ms => ms == null ? null : ms / 86400000 + 25569; // Excel serial, UTC wall time
+function sheetOf(t) {
+  const cols = colsFor(t), aoa = [cols];
+  for (const f of rowsFor(t)) aoa.push(cols.map(c => c === "FireDiscoveryDateTime" ? excelDate(f[c]) : val(f, c)));
+  const ws = XLSX.utils.aoa_to_sheet(aoa, {cellDates: false, dateNF: "m/d/yy h:mm"});
+  const range = XLSX.utils.decode_range(ws["!ref"]);
+  cols.forEach((c, ci) => {
+    const z = c.endsWith("DIST") ? "0.000" : c === "FireDiscoveryDateTime" ? "m/d/yy h:mm" : null; if (!z) return;
+    for (let r = 1; r <= range.e.r; r++) { const cell = ws[XLSX.utils.encode_cell({r, c: ci})]; if (cell && cell.t === "n") cell.z = z; }
+  });
+  ws["!cols"] = cols.map(c => ({wch: Math.max(12, Math.min(40, c.length + 4))}));
+  ws["!autofilter"] = {ref: ws["!ref"]};
+  return ws;
+}
+function stamp() { const t = meta.through || new Date().toISOString().slice(0, 10); return t.replace(/-/g, ""); }
+$("xlsxOut").addEventListener("click", () => {
+  const s = sets(), ag = s.ag, who = ownerName || label, wb = XLSX.utils.book_new();
+  const band = arr => { const d = arr.map(f => f.NEAR_DIST).filter(x => x != null).sort((a, b) => a - b);
+    return [arr.length, ...[0, .25, .5, 1, 5].map(b => d.filter(x => x <= b + 1e-9).length), d.length ? Math.round(d[Math.floor((d.length - 1) / 2)] * 100) / 100 : null]; };
+  const sum = [[`Fires near ${who} land, ${meta.year ? meta.year + "-01-01 to " + meta.through : "from " + (meta.file || "saved file")}`], [],
+    ["Fire set", "Fires", `On ${label} land`, "Within 0.25 mi", "Within 0.5 mi", "Within 1 mi", "Within 5 mi", "Median NEAR_DIST (mi)"],
+    [`Landowner = ${ag}`, ...band(s.lo)], [`Protecting agency = ${ag}`, ...band(s.pa)], ["All data", ...band(s.all)], [],
+    ["Run settings"], ["Run", new Date().toLocaleString()], ["Source", source === "live" ? meta.url.replace("/query", "") : meta.file],
+    ["Fire types", meta.types || ""], ["State", meta.state || ""], ["Agency filter", `POOLandownerCategory or POOProtectingAgency = ${ag}`],
+    ["Target owner", who], ["Owner layer", owners ? owners.fileName : "from saved file"],
+    ["NEAR_DIST", "Miles from point of origin to nearest target-owner polygon (EPSG:3310); 0 = on that land"], ["Dates", "UTC, as stored by NIFC"]];
+  const ws0 = XLSX.utils.aoa_to_sheet(sum); ws0["!cols"] = [{wch: 32}, {wch: 12}, {wch: 14}, {wch: 14}, {wch: 14}, {wch: 12}, {wch: 12}, {wch: 20}];
+  XLSX.utils.book_append_sheet(wb, ws0, "Summary");
+  XLSX.utils.book_append_sheet(wb, sheetOf("lo"), `LandownerCategory=${ag}`.slice(0, 31));
+  XLSX.utils.book_append_sheet(wb, sheetOf("pa"), `ProtectingAgency=${ag}`.slice(0, 31));
+  XLSX.utils.book_append_sheet(wb, sheetOf("all"), "All Data");
+  XLSX.writeFile(wb, `${label}_${ag}_Proximity_Summary_${stamp()}.xlsx`);
+});
+$("csvOut").addEventListener("click", () => {
+  const cols = colsFor(tab), q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const lines = [cols.join(","), ...rowsFor(tab).map(f => cols.map(c => q(c === "FireDiscoveryDateTime" ? fmtD(f[c]) : val(f, c))).join(","))];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], {type: "text/csv"}));
+  a.download = `${label}_${tab}_${stamp()}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+});
+
+function setStatus(t, err) { const s = $("status"); s.textContent = t; s.className = "status" + (err ? " err" : ""); }
+
+// ---------- start ----------
+const today = new Date();
+$("year").value = today.getFullYear(); $("through").value = today.toISOString().slice(0, 10);
+$("year").addEventListener("change", () => { const y = +$("year").value; $("through").value = y < today.getFullYear() ? `${y}-12-31` : today.toISOString().slice(0, 10); });
+renderAll();
+loadSaved().then(s => { if (s && s.fc) useLayer(s.fc, s.name, false).then(() => setStatus(`Owner layer ${s.name} restored from this browser. Press Load fires.`)).catch(() => {}); });
+window.__fpd = {buildOwners, nearest, setTarget: n => setTarget(n), get owners() { return owners; }, measure, set fires(v) { fires = v; }, get fires() { return fires; }, useLayer};
+}
+</script>
+</body>
+</html>
