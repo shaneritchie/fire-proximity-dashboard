@@ -80,13 +80,14 @@ code{overflow-wrap:anywhere}
 .picker>summary::-webkit-details-marker{display:none}
 .picker>summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .picker[aria-disabled=true]>summary{opacity:.45;pointer-events:none}
-.pickpanel{position:absolute;z-index:1000;top:calc(100% + 6px);left:0;width:min(92vw,380px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:10px}
+.pickpanel{position:absolute;z-index:1000;top:calc(100% + 6px);right:0;width:min(92vw,380px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:10px}
 .pickpanel input[type=search]{width:100%;font:inherit;font-size:16px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .pickbtns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pickbtns button{min-height:36px;padding:0 10px;font-size:14px}
 .picklist{max-height:320px;overflow:auto}
 .picklist label{display:flex;align-items:center;gap:8px;padding:6px 4px;font-size:14px;cursor:pointer;border-bottom:1px solid var(--line)}
 .picklist label input{width:18px;height:18px;accent-color:var(--ember)}
 .picklist .ac{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.pickpanel{}@media(max-width:700px){.pickpanel{right:auto;left:0}}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
 .byowner table{font-size:14px}.byowner td.n,.byowner th.n{text-align:right}
 .byowner tr.tot td{font-weight:700;border-top:2px solid var(--line)}
