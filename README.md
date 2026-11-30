@@ -6,7 +6,7 @@ Shows wildfires from NIFC's WFIGS incident records and how close each one starte
 
 ## What it does
 - **Load fires**: pulls fires for any year (Jan 1 through a chosen date) where an agency (default USFS) is the point-of-origin landowner or the protecting agency. It uses the Year to Date service for the current year and the full-history service for past years.
-- **Load owner layer**: measures each fire's distance to the target owner (`NEAR_DIST`, miles, 0 = started on that land) and finds the nearest owner of any kind.
+- **Load owner layer** and pick owners: choose one owner, several, or **All owners**. Each selected owner gets its own colour on the map. `NEAR_DIST` is the distance to the nearest selected owner's land (`NEAR_OWNER` says which one), and the **By owner** table and sheet give each owner's counts and acres burned.
 - **Perimeters** (on by default): loads NIFC fire perimeters, which you can toggle on the map, and reports acres burned on the target owner's land (and every other owner).
 - **Open saved summary (.xlsx)**: views an existing year-end workbook without reloading fires.
 - **Export year-end workbook (.xlsx)**: Summary, `LandownerCategory=<agency>`, `ProtectingAgency=<agency>` and `All Data` sheets, in the same layout as the annual SPI summary.
