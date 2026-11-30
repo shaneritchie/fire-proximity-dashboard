@@ -79,22 +79,22 @@ code{overflow-wrap:anywhere}
 </head>
 <body>
 <header>
-  <h1 id="title">Fire proximity to private timberland</h1>
-  <p class="sub">Live NIFC wildfire records for any year, measured against the timber-owner layer you load. Build the year-end workbook at any point in the year.</p>
+  <h1>Fire Proximity Dashboard</h1>
+  <p class="sub" id="scope">Live NIFC wildfire records for any year, measured against the timber-owner layer you load. Build the year-end workbook at any point in the year.</p>
   <form class="row" id="form">
     <label>Year<input type="number" id="year" min="2014" max="2100"></label>
     <label>Through<input type="date" id="through"></label>
-    <label>Agency<select id="agency"><option>USFS</option><option>BLM</option><option>NPS</option><option>BIA</option><option>FWS</option><option>State</option></select></label>
+    <label>Agency<select id="agency"><option>USFS</option><option>BLM</option><option>NPS</option><option>BIA</option><option>USFWS</option><option>DOD</option><option value="CAL FIRE">CAL FIRE (protecting)</option><option value="State">State (landowner)</option></select></label>
     <label>State<select id="state"><option value="US-CA">California</option><option value="US-OR">Oregon</option><option value="US-NV">Nevada</option><option value="US-WA">Washington</option></select></label>
     <label class="chk"><input type="checkbox" id="rx"> Include RX</label>
     <button class="primary" type="submit" id="run">Load fires</button>
-    <label class="filebtn ghost">Open saved summary (.xlsx)<input type="file" id="xlsxIn" accept=".xlsx,.xls"></label>
   </form>
   <div class="ownerbar">
     <span id="ownerStatus">No owner layer loaded. Distances need one.</span>
     <label class="filebtn ghost">Load owner layer<input type="file" id="ownerIn" accept=".geojson,.json,.zip"></label>
     <label style="display:flex;align-items:center;gap:8px">Target owner <select id="target" disabled style="min-width:220px"></select></label>
     <button type="button" class="ghost" id="forget" hidden>Forget owner layer</button>
+    <label class="filebtn ghost" style="margin-left:auto">Open saved summary (.xlsx)<input type="file" id="xlsxIn" accept=".xlsx,.xls"></label>
   </div>
 </header>
 
@@ -339,6 +339,8 @@ const num = v => v === null || v === "" || v === undefined || isNaN(+v) ? null :
 // ---------- rendering ----------
 const map = L.map("map", {preferCanvas: true}).setView([38.5, -120.5], 6);
 L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16, attribution: "Esri, USGS, NOAA"}).addTo(map);
+try { new ResizeObserver(() => map.invalidateSize()).observe($("map")); } catch {}
+window.addEventListener("load", () => map.invalidateSize());
 const lyrOwners = L.layerGroup().addTo(map), lyrTarget = L.layerGroup().addTo(map), lyrFires = L.layerGroup().addTo(map);
 function drawOwners() {
   lyrOwners.clearLayers(); lyrTarget.clearLayers(); if (!owners) return;
@@ -356,6 +358,7 @@ function drawFires() {
     m.bindPopup(`<b>${esc(f.IncidentName)}</b><br>${esc(fmtD(f.FireDiscoveryDateTime))} UTC · ${esc(f.IncidentSize ?? "")} ac<br>Landowner: ${esc(f.POOLandownerCategory)} · Protecting: ${esc(f.POOProtectingAgency)}<br>Distance to ${esc(ownerName || label)}: <b>${f.NEAR_DIST == null ? "n/a" : esc(f.NEAR_DIST.toFixed(3)) + " mi"}</b>` + (f.NEAREST_OWNER ? `<br>Nearest owner: ${esc(f.NEAREST_OWNER)} (${esc((f.NEAREST_OWNER_DIST ?? 0).toFixed(2))} mi)` : ""));
     lyrFires.addLayer(m); pts.push([f._lat, f._lon]);
   }
+  map.invalidateSize();
   if (pts.length) map.fitBounds(pts, {padding: [20, 20], maxZoom: 10});
 }
 function sets() {
@@ -364,13 +367,16 @@ function sets() {
 }
 function renderAll() {
   const ag = meta.agency || $("agency").value, who = ownerName || label;
-  $("title").textContent = `Fires near ${who} land`;
+  const whoK = ownerName || (source === "file" ? label : "owner");
+  $("scope").textContent = !fires.length ? "Live NIFC wildfire records for any year, measured against the timber-owner layer you load. Build the year-end workbook at any point in the year."
+    : source === "file" ? `Fires near ${whoK} land, from saved summary ${meta.file}`
+    : `Fires near ${whoK} land · ${meta.year} through ${meta.through} · ${ag} landowner or protecting agency · ${meta.state}`;
   const d = fires.map(f => f.NEAR_DIST).filter(x => x != null).sort((a, b) => a - b);
   const on = d.filter(x => x === 0).length, w1 = d.filter(x => x <= 1).length, w5 = d.filter(x => x <= 5).length;
   const med = d.length ? d[Math.floor((d.length - 1) / 2)] : null;
-  $("kpis").innerHTML = [["Fires", fires.length, ""], [`Started on ${who} land`, d.length ? on : "–", "hot"], ["Within 1 mile", d.length ? w1 : "–", "hot"], ["Within 5 miles", d.length ? w5 : "–", ""], ["Median distance (mi)", med == null ? "–" : med.toFixed(1), ""]]
+  $("kpis").innerHTML = [["Fires", fires.length, ""], [`Started on ${whoK} land`, d.length ? on : "–", "hot"], ["Within 1 mile", d.length ? w1 : "–", "hot"], ["Within 5 miles", d.length ? w5 : "–", ""], ["Median distance (mi)", med == null ? "–" : med.toFixed(1), ""]]
     .map(([l, v, c]) => `<div class="kpi ${c}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
-  $("bandsTitle").textContent = `Distance to ${who} land (all fires)`;
+  $("bandsTitle").textContent = `Distance to ${whoK} land (all fires)`;
   const bands = [["On the land", x => x === 0, "#e4572e"], ["≤ 0.25 mi", x => x > 0 && x <= .25, "#f2a541"], ["0.25–1 mi", x => x > .25 && x <= 1, "#f2a541"], ["1–5 mi", x => x > 1 && x <= 5, "#8fb996"], ["5–25 mi", x => x > 5 && x <= 25, "#8b968e"], ["Over 25 mi", x => x > 25, "#8b968e"]];
   const counts = bands.map(([, fn]) => d.filter(fn).length), mx = Math.max(1, ...counts);
   $("bands").innerHTML = d.length ? bands.map(([l, , c], i) => `<div class="r"><span>${esc(l)}</span><span class="t"><i style="width:${100 * counts[i] / mx}%;background:${c}"></i></span><span class="v">${counts[i]}</span></div>`).join("") : `<p class="status">Load an owner layer to measure distances.</p>`;
