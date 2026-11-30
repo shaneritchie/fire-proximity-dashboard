@@ -4,6 +4,24 @@
 
 Shows wildfires from NIFC's WFIGS incident records and how close each one started to a chosen landowner's land (for example Sierra Pacific Industries). The year-end summary workbook can be built from it at any point in the year.
 
+## Running it each year
+Nothing is installed. The page runs from this repository on GitHub Pages and pulls fires, perimeters, the basemap and its code libraries live when it opens. The only file you supply is the landowner layer.
+
+1. Open https://shaneritchie.github.io/fire-proximity-dashboard/.
+2. Press **Load owner layer** and choose the landowner GeoJSON. The browser remembers it, so this is only needed on a new computer or browser, or when the file changes.
+3. Set **Year** and **Through**, then press **Load fires**.
+4. Pick owners with the **Owners** button (SPI only, several, or All owners).
+5. Press **Export year-end workbook (.xlsx)**.
+
+**In January:** set Year to the previous year. The page switches to NIFC's full-history services for past years automatically.
+
+**When the landowner layer is updated:** export the new geodatabase to GeoJSON in WGS84 from ArcGIS Pro (or zip it as a shapefile), keeping an owner-name field such as `Timberland_Owner`, and load that file instead. Last year's file still loads, but distances then reflect last year's ownership.
+
+### If it stops working
+- **Fires or perimeters will not load:** NIFC may have renamed or retired a service. The service addresses are near the top of the script in `index.html` (`YTD`, `HIST`, `PYTD`, `PHIST`); update them to the new WFIGS services.
+- **Link is dead:** the repository must stay public with Pages enabled (Settings → Pages → Deploy from branch `main`, folder `/root`).
+- **Page or map blank on an agency computer:** the network may block GitHub Pages, the Esri basemap or the code-library sites (cdnjs, jsdelivr, unpkg). Try another network.
+
 ## What it does
 - **Load fires**: pulls fires for any year (Jan 1 through a chosen date) where an agency (default USFS) is the point-of-origin landowner or the protecting agency. It uses the Year to Date service for the current year and the full-history service for past years.
 - **Load owner layer** and pick owners: choose one owner, several, or **All owners**. Each selected owner gets its own colour on the map. `NEAR_DIST` is the distance to the nearest selected owner's land (`NEAR_OWNER` says which one), and the **By owner** table and sheet give each owner's counts and acres burned.
