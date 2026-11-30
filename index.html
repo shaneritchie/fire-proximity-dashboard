@@ -19,6 +19,7 @@ LAYOUT: header with settings; KPI row; map beside distance bands and monthly cha
  --line:light-dark(#dcdfd5,#2a352d);--forest:#1f3b2d;--ember:#e4572e;--amber:#f2a541;--sage:#8fb996;--far:light-dark(#9aa69d,#55625a);--soft:light-dark(#fde7dd,#3b2017)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
 header{background:var(--forest);color:#eef3ec;padding:22px max(4vw,16px) 18px}
 h1{margin:0;font-size:clamp(26px,3.4vw,38px);line-height:1.08;font-weight:800;text-wrap:balance}
@@ -36,6 +37,7 @@ button,.filebtn{font:inherit;font-weight:600;min-height:44px;padding:0 16px;bord
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 .filebtn input{display:none}
+.row label.filebtn,.ownerbar label.filebtn{flex-direction:row;font-size:15px;color:#eef3ec}
 .ownerbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #35523f;font-size:14px;color:#c4d1c6}
 .ownerbar b{color:#fff}
 .band{padding:18px max(4vw,16px)}
