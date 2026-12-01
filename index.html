@@ -663,7 +663,7 @@ $("xlsxOut").addEventListener("click", () => {
     ["PERIM_ACRES", "Mapped perimeter acres (NIFC GIS acres); blank = no perimeter, usually small fires"],
     ["OWNER_ACRES_BURNED", "Acres of the mapped perimeter on selected owners' land, counted once where owners overlap"],
     ["PERIM_NEAR_DIST", "Miles from the perimeter to nearest selected owner land; 0 = burned onto it"],
-    ["By Owner sheet", "Counts each owner separately; a fire near two owners appears under both"],
+    ["Fire activity by landowner sheet", "Counts each owner separately; a fire near two owners appears under both"],
     ["Dates", "UTC, as stored by NIFC"]];
   const ws0 = XLSX.utils.aoa_to_sheet(sum); ws0["!cols"] = [{wch: 34}, {wch: 12}, {wch: 16}, {wch: 14}, {wch: 14}, {wch: 12}, {wch: 12}, {wch: 20}];
   XLSX.utils.book_append_sheet(wb, ws0, "Summary");
@@ -671,7 +671,7 @@ $("xlsxOut").addEventListener("click", () => {
   for (const [setName, arr] of [["All data", s.all], [`Landowner = ${ag}`, s.lo], [`Protecting agency = ${ag}`, s.pa]])
     for (const r of byOwner(arr)) bo.push([r.n, r.acres == null ? null : Math.round(r.acres), setName, r.on, r.w1, r.w5, r.bf, Math.round(r.ac * 10) / 10]);
   const wsB = XLSX.utils.aoa_to_sheet(bo); wsB["!cols"] = [{wch: 34}, {wch: 12}, {wch: 26}, {wch: 14}, {wch: 12}, {wch: 12}, {wch: 20}, {wch: 14}]; wsB["!autofilter"] = {ref: wsB["!ref"]};
-  XLSX.utils.book_append_sheet(wb, wsB, "By Owner");
+  XLSX.utils.book_append_sheet(wb, wsB, "Fire activity by landowner");
   XLSX.utils.book_append_sheet(wb, sheetOf("lo"), `LandownerCategory=${ag}`.slice(0, 31));
   XLSX.utils.book_append_sheet(wb, sheetOf("pa"), `ProtectingAgency=${ag}`.slice(0, 31));
   XLSX.utils.book_append_sheet(wb, sheetOf("all"), "All Data");
