@@ -21,7 +21,7 @@ LAYOUT: header with settings; KPI row; map beside distance bands and monthly cha
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
-header{background:var(--forest);color:#eef3ec;padding:22px max(4vw,16px) 18px}
+header{background:var(--forest);color:#eef3ec;padding:22px max(4vw,16px) 18px;position:relative;z-index:1500}
 h1{margin:0;font-size:clamp(26px,3.4vw,38px);line-height:1.08;font-weight:800;text-wrap:balance}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:16px 24px}
 .titles{flex:1 1 320px}
@@ -86,7 +86,7 @@ code{overflow-wrap:anywhere}
 .picker>summary::-webkit-details-marker{display:none}
 .picker>summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .picker[aria-disabled=true]>summary{opacity:.45;pointer-events:none}
-.pickpanel{position:absolute;z-index:1000;top:calc(100% + 6px);right:0;width:min(92vw,380px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:10px}
+.pickpanel{position:absolute;z-index:1600;top:calc(100% + 6px);right:0;width:min(92vw,380px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:10px}
 .pickpanel input[type=search]{width:100%;font:inherit;font-size:16px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .pickbtns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pickbtns button{min-height:36px;padding:0 10px;font-size:14px}
 .picklist{max-height:320px;overflow:auto}
