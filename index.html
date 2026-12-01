@@ -153,7 +153,7 @@ code{overflow-wrap:anywhere}
   </div>
   <div class="card byowner"><h2>Fire activity by landowner</h2><div class="scroll" style="max-height:none"><table id="byOwner"><tbody><tr><td class="empty">Load an owner layer and fires to see each owner's numbers.</td></tr></tbody></table></div>
     <p class="note" id="byNote"></p></div>
-  <div class="card byowner" id="landCard"><h2>Land impacted</h2>
+  <div class="card byowner" id="landCard"><div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Land impacted</h2><button class="light" id="landOut" disabled>Export land impacted (.xlsx)</button></div>
     <p class="note" id="landStatus" style="margin:0 0 10px">Load fires to see fires and burned acres by land status and National Forest.</p>
     <h3 class="sub3">By land status</h3>
     <div class="scroll" style="max-height:none"><table id="landTbl"><tbody><tr><td class="empty">No data yet.</td></tr></tbody></table></div>
@@ -762,12 +762,41 @@ function renderByOwner(T) {
   $("byNote").textContent = rows.length > 1 ? "A fire near two owners is counted under each owner, so owner rows can add up to more than the total. Where owner polygons overlap in the layer, those acres count under each owner." : "";
 }
 
+function landSheets(arr, ag) {
+  const L = landTables(arr), r1 = x => Math.round(x * 10) / 10;
+  const title = `${meta.year}-01-01 to ${meta.through}, ${ag} landowner or protecting agency, ${meta.state}`;
+  const notes = [[], ["Notes"], ["Fire counts use each fire's point-of-origin landowner (all fires); acres use mapped perimeters only."],
+    ["Each perimeter acre is counted once: selected timber owners first, then BLM Surface Management Agency land status."],
+    [`Selected timber owners: ${owners ? selNames().join("; ") : "none"}`], [`Fires started outside any National Forest boundary: ${L.outside}`],
+    ["Acres that burned across the state line are shown as outside the state."]];
+  const status = [["Land status", "Fires started here", "Fires burned onto it", "Perimeter acres burned", "% of perimeter acres"],
+    ...L.land_rows.map(r => [r.l, r.fires, r.burned, r1(r.ac), r1(r.pct)]), ["Total", L.totFires, L.burnedFires, r1(L.totAc), L.totAc ? 100 : null]];
+  const sum = k => L.forest_rows.reduce((s, r) => s + r[k], 0);
+  const forest = [["National Forest", "Fires started in forest", "Reported acres", "Perimeter acres in forest", "Forest Service land", "Selected timber owners", "Other land"],
+    ...L.forest_rows.map(r => [r.n, r.fires, r1(r.rep), r1(r.a), r1(r.fs), r1(r.tim), r1(r.other)]),
+    ["Total", sum("fires"), r1(sum("rep")), r1(sum("a")), r1(sum("fs")), r1(sum("tim")), r1(sum("other"))]];
+  return {title, notes, status, forest};
+}
+function fmtSheet(aoa, widths, numFrom) {
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = widths.map(w => ({wch: w}));
+  const rg = XLSX.utils.decode_range(ws["!ref"]);
+  for (let r = 0; r <= rg.e.r; r++) for (let c = numFrom; c <= rg.e.c; c++) { const cell = ws[XLSX.utils.encode_cell({r, c})]; if (cell && cell.t === "n" && !Number.isInteger(cell.v)) cell.z = "#,##0.0"; }
+  return ws;
+}
+$("landOut").addEventListener("click", () => {
+  if (!land || source !== "live") return;
+  const ag = meta.agency || $("agency").value, S = landSheets(fires, ag), wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, fmtSheet([[`Land impacted by land status, ${S.title}`], [], ...S.status, ...S.notes], [42, 18, 20, 22, 20], 1), "By land status");
+  XLSX.utils.book_append_sheet(wb, fmtSheet([[`Land impacted by National Forest, ${S.title}`], [], ...S.forest, ...S.notes], [40, 22, 16, 24, 20, 22, 14], 1), "By National Forest");
+  XLSX.writeFile(wb, `Land_Impacted_${ag.replace(/\s+/g, "")}_${stamp()}.xlsx`);
+});
 function renderLand() {
   const n0 = v => esc(Math.round(v).toLocaleString());
   if (!fires.length || source !== "live" || !land) {
     $("landStatus").textContent = source === "file" ? "Land impacted needs live data. Press Load fires." : fires.length ? "Land status data is not loaded." : "Load fires to see fires and burned acres by land status and National Forest.";
-    $("landTbl").innerHTML = $("forestTbl").innerHTML = `<tbody><tr><td class="empty">No data yet.</td></tr></tbody>`; $("landNote").textContent = ""; return;
+    $("landTbl").innerHTML = $("forestTbl").innerHTML = `<tbody><tr><td class="empty">No data yet.</td></tr></tbody>`; $("landNote").textContent = ""; $("landOut").disabled = true; return;
   }
+  $("landOut").disabled = false;
   const L = landTables(fires), sum = k => L.forest_rows.reduce((s, r) => s + r[k], 0);
   $("landStatus").textContent = `${L.totFires} fires · ${L.burnedFires} with a mapped perimeter · ${Math.round(L.totAc).toLocaleString()} perimeter acres`;
   $("landTbl").innerHTML = `<thead><tr><th>Land status</th><th class="n">Fires started here</th><th class="n">Fires burned onto it</th><th class="n">Perimeter acres burned</th><th class="n">% of perimeter acres</th></tr></thead><tbody>` +
@@ -856,17 +885,8 @@ $("xlsxOut").addEventListener("click", () => {
   const wsB = XLSX.utils.aoa_to_sheet(bo); wsB["!cols"] = [{wch: 34}, {wch: 12}, {wch: 26}, {wch: 14}, {wch: 12}, {wch: 12}, {wch: 20}, {wch: 14}]; wsB["!autofilter"] = {ref: wsB["!ref"]};
   XLSX.utils.book_append_sheet(wb, wsB, "Fire activity by landowner");
   if (land && source === "live") {
-    const L = landTables(s.all), r1 = x => Math.round(x * 10) / 10;
-    const la = [[`Land impacted, ${meta.year}-01-01 to ${meta.through}, ${ag} landowner or protecting agency`], [], ["By land status"],
-      ["Land status", "Fires started here", "Fires burned onto it", "Perimeter acres burned", "% of perimeter acres"],
-      ...L.land_rows.map(r => [r.l, r.fires, r.burned, r1(r.ac), r1(r.pct)]), ["Total", L.totFires, L.burnedFires, r1(L.totAc), L.totAc ? 100 : null], [],
-      ["By National Forest"], ["National Forest", "Fires started in forest", "Reported acres", "Perimeter acres in forest", "Forest Service land", "Selected timber owners", "Other land"],
-      ...L.forest_rows.map(r => [r.n, r.fires, r1(r.rep), r1(r.a), r1(r.fs), r1(r.tim), r1(r.other)]), [],
-      ["Notes"], ["Fire counts use each fire's point-of-origin landowner (all fires); acres use mapped perimeters only."],
-      ["Each perimeter acre is counted once: selected timber owners first, then BLM Surface Management Agency land status."],
-      [`Selected timber owners: ${owners ? selNames().join("; ") : "none"}`], [`Fires started outside any National Forest boundary: ${L.outside}`]];
-    const wsL = XLSX.utils.aoa_to_sheet(la); wsL["!cols"] = [{wch: 40}, {wch: 18}, {wch: 18}, {wch: 22}, {wch: 20}, {wch: 22}, {wch: 14}];
-    XLSX.utils.book_append_sheet(wb, wsL, "Land impacted");
+    const S = landSheets(s.all, ag);
+    XLSX.utils.book_append_sheet(wb, fmtSheet([[`Land impacted, ${S.title}`], [], ["By land status"], ...S.status, [], ["By National Forest"], ...S.forest, ...S.notes], [42, 22, 20, 24, 20, 22, 14], 1), "Land impacted");
   }
   XLSX.utils.book_append_sheet(wb, sheetOf("lo"), `LandownerCategory=${ag}`.slice(0, 31));
   XLSX.utils.book_append_sheet(wb, sheetOf("pa"), `ProtectingAgency=${ag}`.slice(0, 31));
