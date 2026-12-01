@@ -26,6 +26,7 @@ Nothing is installed. The page runs from this repository on GitHub Pages and pul
 - **Load fires**: pulls fires for any year (Jan 1 through a chosen date) where an agency (default USFS) is the point-of-origin landowner or the protecting agency. It uses the Year to Date service for the current year and the full-history service for past years.
 - **Load owner layer** and pick owners: choose one owner, several, or **All owners**. Each selected owner gets its own colour on the map. `NEAR_DIST` is the distance to the nearest selected owner's land (`NEAR_OWNER` says which one), and the **Fire activity by landowner** table and the **Fire activity by landowner** sheet give each owner's counts and acres burned.
 - **Perimeters** (on by default): loads NIFC fire perimeters, which you can toggle on the map, and reports acres burned on the target owner's land (and every other owner).
+- **Land impacted**: fires and perimeter acres burned by land status (USFS, BLM, NPS, USFWS, BIA/Tribal, DOD, BOR, other federal, State, local, selected timber owners, other private) and by National Forest, using the BLM Surface Management Agency layer and Forest Service administrative forest boundaries. Downloaded with the fires the first time (about 15–30 seconds) and kept in the browser for 90 days.
 - **Open saved summary (.xlsx)**: views an existing year-end workbook without reloading fires.
 - **Export year-end workbook (.xlsx)**: Summary, `LandownerCategory=<agency>`, `ProtectingAgency=<agency>` and `All Data` sheets, in the same layout as the annual SPI summary.
 
