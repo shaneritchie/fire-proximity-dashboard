@@ -150,7 +150,7 @@ code{overflow-wrap:anywhere}
       <div class="card"><h2>Fires within 1 mile, by month</h2><div class="months" id="months"></div><div class="mlab" id="mlab"></div></div>
     </div>
   </div>
-  <div class="card byowner"><h2>By owner</h2><div class="scroll" style="max-height:none"><table id="byOwner"><tbody><tr><td class="empty">Load an owner layer and fires to see each owner's numbers.</td></tr></tbody></table></div>
+  <div class="card byowner"><h2>Fire activity by landowner</h2><div class="scroll" style="max-height:none"><table id="byOwner"><tbody><tr><td class="empty">Load an owner layer and fires to see each owner's numbers.</td></tr></tbody></table></div>
     <p class="note" id="byNote"></p></div>
 </section>
 
@@ -167,7 +167,7 @@ code{overflow-wrap:anywhere}
     <summary>Method, data and privacy</summary>
     <p>Fires: NIFC WFIGS <a href="https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_YearToDate/FeatureServer/0">Incident Locations Year to Date</a> for the current year and <a href="https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations/FeatureServer/0">Incident Locations</a> for past years. Filter: state, fire type (WF, plus RX if checked), discovery date from Jan 1 through the chosen date, and the agency as POO landowner or protecting agency.</p>
     <p>NEAR_DIST is the planar distance in miles from the point of origin to the nearest land of any selected owner, in California Albers (EPSG:3310); 0 means the fire started on that land. NEAR_OWNER names which selected owner that is. NEAREST_OWNER is the closest owner of any kind in the loaded layer. Dates are UTC, as NIFC stores them, so a fire discovered on the evening of the last day (Pacific time) can fall into the next day.</p>
-    <p>Totals for several owners count each fire and each acre once. The By owner table counts per owner, so a fire near two owners appears under both, and where two owners' polygons overlap in the owner layer the overlapping acres are counted under each.</p>
+    <p>Totals for several owners count each fire and each acre once. The Fire activity by landowner table counts per owner, so a fire near two owners appears under both, and where two owners' polygons overlap in the owner layer the overlapping acres are counted under each.</p>
     <p>Perimeters: NIFC WFIGS <a href="https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters_YearToDate/FeatureServer/0">Interagency Perimeters Year to Date</a> (current year) or <a href="https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters/FeatureServer/0">Interagency Perimeters</a> (past years), latest perimeter per fire joined by IRWIN ID. PERIM_ACRES is NIFC's mapped acreage; OWNER_ACRES_BURNED is the part of that perimeter on the target owner's land; PERIM_NEAR_DIST is the distance from the perimeter to that land (0 = burned onto it). Most small fires have no mapped perimeter, so these columns are blank for them.</p>
     <p>The owner layer is read in your browser only. It is never uploaded, and it is kept in this browser until you press Forget owner layer. Accepts GeoJSON (WGS84) or a zipped shapefile with an owner-name field.</p>
   </details>
