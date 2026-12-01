@@ -320,7 +320,7 @@ function applySelection(names, recompute = true) {
   try { localStorage.setItem("fpd_sel", JSON.stringify([...selected])); } catch {}
   renderPicker();
   drawOwners();
-  if (recompute && fires.length && source === "live") { measure(); measurePerims(); measureLand(); }
+  if (recompute && fires.length && source === "live") { measure(); measurePerims(); measureLand(); refineForestPOO().then(() => renderAll()); }
   if (fires.length) renderAll();
 }
 function renderPicker() {
@@ -505,6 +505,40 @@ function measureLand() {
     } catch (e) { f._land = null; f._forest = null; }
   }
 }
+// Fires within ~150 m of a forest boundary are checked against the full-detail boundary on the
+// Forest Service server, because the downloaded boundaries are simplified to about 30 m.
+const poofCache = new Map();
+async function refineForestPOO() {
+  if (!land) return 0;
+  const seg = (px, py, ax, ay, bx, by) => Math.sqrt(segD2(px, py, ax, ay, bx, by));
+  const near = [];
+  for (const f of fires) {
+    if (f._lon == null) continue;
+    const [x, y] = toAlb.forward([f._lon, f._lat]);
+    let close = false;
+    for (const fp of land.forests) {
+      const b = fp.bb; if (x < b[0] - 150 || x > b[2] + 150 || y < b[1] - 150 || y > b[3] + 150) continue;
+      for (let ri = 0; ri < fp.rings.length && !close; ri++) { const r = fp.rings[ri], rb = fp.rbb[ri];
+        if (x < rb[0] - 150 || x > rb[2] + 150 || y < rb[1] - 150 || y > rb[3] + 150) continue;
+        for (let i = 0; i < r.length - 1; i++) if (seg(x, y, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]) < 150) { close = true; break; } }
+      if (close) break;
+    }
+    if (close) near.push(f);
+  }
+  let changed = 0;
+  await pool(near, 6, async f => {
+    const k = f._lon.toFixed(6) + "," + f._lat.toFixed(6);
+    if (!poofCache.has(k)) {
+      try {
+        const j = await (await fetch(NFB, {method: "POST", body: new URLSearchParams({f: "json", geometry: JSON.stringify({x: f._lon, y: f._lat, spatialReference: {wkid: 4326}}), geometryType: "esriGeometryPoint", inSR: "4326", spatialRel: "esriSpatialRelIntersects", outFields: "forestname", returnGeometry: "false"})})).json();
+        if (j.error) return;
+        poofCache.set(k, (j.features || []).map(x => x.attributes.forestname)[0] || null);
+      } catch { return; }
+    }
+    const v = poofCache.get(k); if (v !== (f._poof || null)) { f._poof = v; changed++; }
+  });
+  return changed;
+}
 function landTables(arr) {
   const lt = {}; CATS.forEach(([k]) => lt[k] = {fires: 0, burned: 0, ac: 0});
   for (const f of arr) { lt[pooCat(f)].fires++; if (f._land) for (const [k, a] of Object.entries(f._land)) { lt[k].ac += a; if (a > 0.01) lt[k].burned++; } }
@@ -613,7 +647,7 @@ async function loadFires(ev) {
     meta = {year, through: thr, agency: ag, state: st, types: $("rx").checked ? "WF, RX" : "WF", url, run: new Date(), perims: $("perOn").checked, nPer};
     if (owners) { setStatus(`Measuring ${fires.length} fires…`); await new Promise(r => setTimeout(r, 30)); measure(); measurePerims(); }
     let landErr = "";
-    try { await loadLand(st); setStatus("Calculating land impacted…"); await new Promise(r => setTimeout(r, 30)); measureLand(); }
+    try { await loadLand(st); setStatus("Calculating land impacted…"); await new Promise(r => setTimeout(r, 30)); measureLand(); await refineForestPOO(); }
     catch (err) { land = null; landErr = " Land status could not be loaded (" + err.message + ")."; }
     renderAll();
     setStatus(`${fires.length} fires, ${year}-01-01 through ${thr}, where ${ag} is landowner or protecting agency.` + ($("perOn").checked ? ` ${nPer} have a mapped perimeter.` : "") + (noGeom ? ` ${noGeom} skipped (no location).` : "") + (owners ? "" : " Load an owner layer to measure distances.") + landErr, !!landErr);
@@ -908,7 +942,7 @@ $("year").value = today.getFullYear(); $("through").value = localDay(today);
 $("year").addEventListener("change", () => { const y = +$("year").value; $("through").value = y < today.getFullYear() ? `${y}-12-31` : localDay(today); });
 renderPicker(); renderAll();
 loadSaved().then(s => { if (s && s.fc) useLayer(s.fc, s.name, false).then(() => setStatus(`Owner layer ${s.name} restored from this browser. Press Load fires.`)).catch(() => {}); });
-window.__fpd = {useLayer, applySelection, measure, measurePerims, measureLand, landTables, setLand: v => { land = v; }, partsOf, smaCat, loadLand, get owners() { return owners; }, set fires(v) { fires = v; }, get fires() { return fires; }, totals, byOwner};
+window.__fpd = {refineForestPOO, useLayer, applySelection, measure, measurePerims, measureLand, landTables, setLand: v => { land = v; }, partsOf, smaCat, loadLand, get owners() { return owners; }, set fires(v) { fires = v; }, get fires() { return fires; }, totals, byOwner};
 }
 </script>
 </body>
