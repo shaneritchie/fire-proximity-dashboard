@@ -1,4 +1,4 @@
-# Fire Proximity Dashboard
+# Fire Proximity & Land Impacts
 
 **Live dashboard:** https://shaneritchie.github.io/fire-proximity-dashboard/
 
