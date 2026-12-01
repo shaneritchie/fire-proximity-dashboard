@@ -106,7 +106,7 @@ code{overflow-wrap:anywhere}
   <div class="brand">
     <div class="titles">
   <h1>Fire Proximity &amp; Land Impacts</h1>
-  <p class="sub" id="scope">Live NIFC wildfire records for any year, measured against the timber-owner layer you load. Build the year-end workbook at any point in the year.</p>
+  <p class="sub" id="scope">Live NIFC wildfire records for any year: distance to the timber owners you load, acres burned, and land impacted by agency and National Forest. Build the year-end workbook at any point in the year.</p>
     </div>
     <div class="logos">
       <img src="assets/oncc-north-ops.png" alt="Northern California Coordination Center, North Ops" width="235" height="235">
@@ -727,7 +727,7 @@ function totals(arr) {
 }
 function renderAll() {
   const ag = meta.agency || $("agency").value, who0 = owners ? selText() : (source === "file" ? label : "owner"), who = /owners$/.test(who0) ? who0 + "'" : who0;
-  $("scope").textContent = !fires.length ? "Live NIFC wildfire records for any year, measured against the timber-owner layer you load. Build the year-end workbook at any point in the year."
+  $("scope").textContent = !fires.length ? "Live NIFC wildfire records for any year: distance to the timber owners you load, acres burned, and land impacted by agency and National Forest. Build the year-end workbook at any point in the year."
     : source === "file" ? `Fires near ${who} land, from saved summary ${meta.file}`
     : `Fires near ${who} land · ${meta.year} through ${meta.through} · ${ag} landowner or protecting agency · ${meta.state}`;
   const T = totals(fires), dash = v => T.measured ? v : "–";
